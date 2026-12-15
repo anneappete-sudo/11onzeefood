@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4b210b">
+<title>Administration — 11ONZEEFOOD</title>
+<style>
+:root{--ink:#342014;--brown:#4b210b;--gold:#b78355;--cream:#fffaf5;--line:#e8d9cb;--muted:#78685d}
+*{box-sizing:border-box}body{margin:0;background:#f5eee7;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#351605,#4b210b);color:#fff;padding:22px 16px;text-align:center;border-bottom:4px solid var(--gold)}
+header h1{font: bold 29px Georgia,serif;margin:0 0 5px}header p{margin:0;color:#f0dfd0;font-size:13px}
+main{max-width:850px;margin:22px auto;padding:0 13px 40px}
+.panel,.order{background:var(--cream);border:1px solid var(--line);border-radius:15px;padding:17px;margin:13px 0;box-shadow:0 5px 18px #4b210b0d}
+h2{font: bold 22px Georgia,serif;color:var(--brown);margin:0 0 12px}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}
+input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #d8c5b3;width:100%}
+button{border:0;background:var(--brown);color:white;font-weight:750;cursor:pointer;margin-top:10px}
+button.secondary{background:#eee1d5;color:var(--brown)}
+small,.muted{color:var(--muted)}.hidden{display:none!important}
+.notice{background:#f3e8dc;border-left:4px solid var(--gold);padding:11px;border-radius:8px;font-size:13px;line-height:1.5;margin-top:12px}
+.order h3{margin:0;color:var(--brown);font-size:17px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{background:#f0e4d9;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}
+.details{font-size:14px;line-height:1.6;margin:10px 0}
+.items{padding-left:20px;margin:7px 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:480px){.actions{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>11ONZEEFOOD</h1><p>Espace privé de gestion des commandes</p></header>
+<main>
+<section class="panel" id="login">
+<h2>Connexion administrateur</h2>
+<p class="muted">Entre ton adresse e-mail autorisée. Tu recevras un code de connexion par e-mail.</p>
+<label for="email">Adresse e-mail</label>
+<input id="email" type="email" autocomplete="email" placeholder="exemple@email.com" required>
+<button id="sendCode">Recevoir mon code</button>
+<div id="codeArea" class="hidden">
+<label for="code">Code reçu par e-mail</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Code de vérification">
+<button id="verifyCode">Se connecter</button>
+</div>
+<div class="notice" id="loginMessage" role="status">Seules les deux adresses administrateur autorisées peuvent consulter les commandes.</div>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel">
+<div class="top"><h2>Commandes reçues</h2><button id="refresh" style="width:auto;margin:0">Actualiser</button></div>
+<p class="muted" id="who"></p>
+<div id="message" class="notice hidden" role="status"></div>
+</div>
+<div id="orders"></div>
+<button class="secondary" id="logout">Se déconnecter</button>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://kxbhqhnwbgnlotjarhln.supabase.co';
+const SUPABASE_KEY='sb_publishable_DRiK_NfrgvWkxfHn4GuFSg_Y-pN5DLk';
+const allowed=['anneappete@gmail.com','yetnab33@gmail.com'];
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const statuses={pending:'En attente',confirmed:'Confirmée',refused:'Refusée',deposit_received:'Acompte reçu',preparing:'En préparation',ready:'Prête',completed:'Terminée',cancelled:'Annulée'};
+function message(text){$('message').textContent=text;$('message').classList.remove('hidden')}
+function money(n){return Number(n||0).toLocaleString('fr-FR')+' FCFA'}
+async function sendCode(){
+ const email=$('email').value.trim().toLowerCase();
+ if(!allowed.includes(email)){ $('loginMessage').textContent='Cette adresse e-mail ne fait pas partie des deux comptes administrateur.';return }
+ $('sendCode').disabled=true;$('loginMessage').textContent='Envoi du code en cours…';
+ const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+ $('sendCode').disabled=false;
+ if(error){$('loginMessage').textContent='Impossible d’envoyer le code : '+error.message;return}
+ $('codeArea').classList.remove('hidden');$('loginMessage').textContent='Code envoyé. Consulte ta boîte e-mail et saisis le code reçu.';
+}
+async function verifyCode(){
+ const email=$('email').value.trim().toLowerCase(),token=$('code').value.trim();
+ if(!token){$('loginMessage').textContent='Saisis le code reçu.';return}
+ $('verifyCode').disabled=true;
+ const {data,error}=await db.auth.verifyOtp({email,token,type:'email'});
+ $('verifyCode').disabled=false;
+ if(error){$('loginMessage').textContent='Code incorrect ou expiré. Réessaie : '+error.message;return}
+ if(!allowed.includes((data.user?.email||'').toLowerCase())){await db.auth.signOut();$('loginMessage').textContent='Adresse non autorisée.';return}
+ await showDashboard(data.user);
+}
+async function showDashboard(user){
+ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');
+ $('who').textContent='Connecté : '+user.email;
+ await loadOrders();
+}
+async function loadOrders(){
+ $('orders').innerHTML='<div class="panel">Chargement des commandes…</div>';
+ const {data,error}=await db.from('orders').select('*,order_items(*)').order('created_at',{ascending:false});
+ if(error){$('orders').innerHTML='<div class="panel">Erreur de chargement : '+esc(error.message)+'</div>';return}
+ if(!data?.length){$('orders').innerHTML='<div class="panel">Aucune commande pour le moment.</div>';return}
+ $('orders').innerHTML=data.map(o=>{
+ const items=(o.order_items||[]).map(i=>'<li>'+esc(i.quantity)+' × '+esc(i.dish_name)+' — '+money(i.line_total)+'<br><small>Accompagnement : '+esc(i.included_accompaniment||'—')+(i.extra_accompaniments?.length?' · Suppléments : '+esc(i.extra_accompaniments.join(', ')):'')+'</small></li>').join('');
+ const date=new Date(o.created_at).toLocaleString('fr-FR');
+ return '<article class="order"><div class="top"><h3>Commande '+esc(String(o.id).slice(0,8))+'</h3><span class="pill">'+esc(statuses[o.status]||o.status)+'</span></div>'+
+ '<div class="details"><b>'+esc(o.customer_name)+'</b> · '+esc(o.whatsapp)+'<br>'+esc(o.order_type==='delivery'?'Livraison':'Retrait')+(o.delivery_address?' · '+esc(o.delivery_address):'')+'<br>Date souhaitée : '+esc(o.service_date)+' à '+esc(String(o.service_time).slice(0,5))+'<br>Reçue le : '+esc(date)+
+ (o.notes?'<br>Note : '+esc(o.notes):'')+'<br><b>Total : '+money(o.total_amount)+'</b> · Acompte : '+money(o.deposit_amount)+' · Solde : '+money(o.remaining_amount)+'<br>Méthode acompte : '+esc(o.deposit_method||'—')+' · Solde : '+esc(o.remaining_method||'—')+'</div>'+
+ '<ul class="items">'+items+'</ul><label for="status-'+esc(o.id)+'">Modifier le statut</label><select id="status-'+esc(o.id)+'">'+Object.entries(statuses).map(([k,v])=>'<option value="'+k+'" '+(o.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select><button data-save="'+esc(o.id)+'">Enregistrer le statut</button></article>';
+ }).join('');
+ document.querySelectorAll('[data-save]').forEach(btn=>btn.addEventListener('click',async()=>{
+  const id=btn.getAttribute('data-save'),status=$('status-'+id).value;btn.disabled=true;
+  const {error}=await db.from('orders').update({status}).eq('id',id);
+  btn.disabled=false;
+  if(error){message('Modification non enregistrée : '+error.message);return}
+  message('Statut de la commande mis à jour.');await loadOrders();
+ }));
+}
+$('sendCode').addEventListener('click',sendCode);
+$('verifyCode').addEventListener('click',verifyCode);
+$('refresh').addEventListener('click',loadOrders);
+$('logout').addEventListener('click',async()=>{await db.auth.signOut();$('dashboard').classList.add('hidden');$('login').classList.remove('hidden');$('codeArea').classList.add('hidden');$('code').value=''});
+(async()=>{const {data}=await db.auth.getSession();if(data.session){if(allowed.includes((data.session.user.email||'').toLowerCase()))await showDashboard(data.session.user);else await db.auth.signOut()}})();
+</script>
+</body>
+</html>
