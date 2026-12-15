@@ -45,6 +45,20 @@ small,.muted{color:var(--muted)}.hidden{display:none!important}
 <p class="muted" id="who"></p>
 <div id="message" class="notice hidden" role="status"></div>
 </div>
+<div class="panel">
+<label for="statusFilter">Afficher les commandes</label>
+<select id="statusFilter">
+<option value="all">Toutes les commandes</option>
+<option value="pending">En attente</option>
+<option value="confirmed">Confirmées</option>
+<option value="refused">Refusées</option>
+<option value="deposit_received">Acompte reçu</option>
+<option value="preparing">En préparation</option>
+<option value="ready">Prêtes</option>
+<option value="completed">Terminées</option>
+<option value="cancelled">Annulées</option>
+</select>
+</div>
 <div id="orders"></div>
 <button class="secondary" id="logout">Se déconnecter</button>
 </section>
@@ -79,7 +93,10 @@ async function loadOrders(){
  const {data,error}=await db.from('orders').select('*,order_items(*)').order('created_at',{ascending:false});
  if(error){$('orders').innerHTML='<div class="panel">Erreur de chargement : '+esc(error.message)+'</div>';return}
  if(!data?.length){$('orders').innerHTML='<div class="panel">Aucune commande pour le moment.</div>';return}
- $('orders').innerHTML=data.map(o=>{
+ const selected=$('statusFilter').value;
+ const visible=selected==='all'?data:data.filter(o=>o.status===selected);
+ if(!visible.length){$('orders').innerHTML='<div class="panel">Aucune commande dans cette catégorie.</div>';return}
+ $('orders').innerHTML=visible.map(o=>{
  const items=(o.order_items||[]).map(i=>'<li>'+esc(i.quantity)+' × '+esc(i.dish_name)+' — '+money(i.line_total)+'<br><small>Accompagnement : '+esc(i.included_accompaniment||'—')+(i.extra_accompaniments?.length?' · Suppléments : '+esc(i.extra_accompaniments.join(', ')):'')+'</small></li>').join('');
  const date=new Date(o.created_at).toLocaleString('fr-FR');
  return '<article class="order"><div class="top"><h3>Commande '+esc(String(o.id).slice(0,8))+'</h3><span class="pill">'+esc(statuses[o.status]||o.status)+'</span></div>'+
@@ -97,6 +114,7 @@ async function loadOrders(){
 }
 $('sendCode').addEventListener('click',sendCode);
 $('refresh').addEventListener('click',loadOrders);
+$('statusFilter').addEventListener('change',loadOrders);
 $('logout').addEventListener('click',async()=>{await db.auth.signOut();$('dashboard').classList.add('hidden');$('login').classList.remove('hidden')});
 (async()=>{const {data}=await db.auth.getSession();if(data.session){if(allowed.includes((data.session.user.email||'').toLowerCase()))await showDashboard(data.session.user);else await db.auth.signOut()}})();
 </script>
