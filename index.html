@@ -34,6 +34,7 @@ button{border:0;border-radius:11px;padding:12px 16px;font-weight:750;font-size:1
 .remove{background:#f3e8df;color:#6a3518;padding:7px 10px;font-size:12px}
 .extra-sides{display:grid;grid-template-columns:1fr;gap:8px;background:#fff;border:1px solid #d8c5b3;border-radius:10px;padding:11px}.extra-sides label{display:flex;align-items:center;gap:9px;font-weight:500;font-size:14px;margin:0}.extra-sides input{width:18px;height:18px;accent-color:#4b210b}
 .primary{background:#4b210b;color:#fff;width:100%;margin-top:8px}
+.whatsapp-link{display:block;text-align:center;text-decoration:none;background:#168b48;color:#fff;padding:13px 16px;border-radius:11px;font-weight:750;margin-top:13px}
 .primary:active,.add:active,.remove:active{transform:translateY(1px)}
 .notice{background:#f3e8dc;border-left:4px solid #9b6038;padding:11px 13px;border-radius:8px;font-size:12px;color:#56351f;line-height:1.5}
 .payment{background:#f7efe8;border:1px solid #e4d2c2;border-radius:12px;padding:13px;margin-top:12px}
@@ -180,7 +181,54 @@ const today=new Date();dateInput.min=new Date(today.getTime()-today.getTimezoneO
   }
 
   const half=money(total/2);
-  result.innerHTML='<strong>Commande enregistrée avec succès !</strong><br>Merci '+document.getElementById('name').value+'. Votre commande a bien été transmise.<br><br>Total : <strong>'+money(total)+'</strong><br>Acompte prévu : <strong>'+half+'</strong><br>Solde prévu : <strong>'+half+'</strong><br><br>Votre commande reste en attente de confirmation. Aucun paiement réel effectué.';
+  const customerName=document.getElementById('name').value.trim();
+  const customerPhone=document.getElementById('phone').value.trim();
+  const orderLines=items.map((item,index)=>
+   (index+1)+'. '+item.dish_name+' x'+item.quantity+
+   ' — Accompagnement : '+item.included_accompaniment+
+   (item.extra_accompaniments.length?' — Suppléments : '+item.extra_accompaniments.join(', '):'')
+  ).join('\\n');
+  const message=[
+   'NOUVELLE COMMANDE — 11ONZEEFOOD',
+   '',
+   'Client : '+customerName,
+   'WhatsApp client : '+customerPhone,
+   'Réception : '+orderType,
+   deliveryAddress?'Adresse : '+deliveryAddress:'',
+   'Date souhaitée : '+dateInput.value,
+   'Heure souhaitée : '+document.getElementById('time').value,
+   '',
+   'COMMANDE :',
+   orderLines,
+   'Notes : '+(document.getElementById('notes').value.trim()||'Aucune'),
+   '',
+   'Total estimé : '+money(total),
+   'Acompte prévu (50 %) : '+half,
+   'Mode acompte : '+document.getElementById('deposit').value,
+   'Solde prévu : '+half,
+   'Mode solde : '+document.getElementById('balance').value,
+   '',
+   'Commande enregistrée sur le site, en attente de confirmation. Aucun paiement effectué.'
+  ].filter(Boolean).join('\\n');
+  const whatsappUrl='https://wa.me/2250704212914?text='+encodeURIComponent(message);
+  result.replaceChildren();
+  const success=document.createElement('strong');
+  success.textContent='Commande enregistrée sur le site !';
+  result.appendChild(success);
+  result.appendChild(document.createElement('br'));
+  result.appendChild(document.createTextNode('Merci '+customerName+'. Pour prévenir le responsable, appuyez sur le bouton ci-dessous.'));
+  result.appendChild(document.createElement('br'));
+  result.appendChild(document.createElement('br'));
+  result.appendChild(document.createTextNode('Total : '+money(total)+' — Acompte prévu : '+half+' — Solde prévu : '+half));
+  result.appendChild(document.createElement('br'));
+  result.appendChild(document.createTextNode('Votre commande reste en attente de confirmation. Aucun paiement réel effectué.'));
+  const whatsappLink=document.createElement('a');
+  whatsappLink.className='whatsapp-link';
+  whatsappLink.href=whatsappUrl;
+  whatsappLink.target='_blank';
+  whatsappLink.rel='noopener noreferrer';
+  whatsappLink.textContent='Envoyer la commande sur WhatsApp';
+  result.appendChild(whatsappLink);
 
  }catch(error){
   result.textContent='La commande n’a pas pu être enregistrée : '+error.message;
