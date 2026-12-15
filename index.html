@@ -187,7 +187,7 @@ const today=new Date();dateInput.min=new Date(today.getTime()-today.getTimezoneO
    (index+1)+'. '+item.dish_name+' x'+item.quantity+
    ' — Accompagnement : '+item.included_accompaniment+
    (item.extra_accompaniments.length?' — Suppléments : '+item.extra_accompaniments.join(', '):'')
-  ).join('\\n');
+  ).join('\n');
   const message=[
    'NOUVELLE COMMANDE — 11ONZEEFOOD',
    '',
@@ -209,7 +209,7 @@ const today=new Date();dateInput.min=new Date(today.getTime()-today.getTimezoneO
    'Mode solde : '+document.getElementById('balance').value,
    '',
    'Commande enregistrée sur le site, en attente de confirmation. Aucun paiement effectué.'
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
   const whatsappUrl='https://wa.me/2250704212914?text='+encodeURIComponent(message);
   result.replaceChildren();
   const success=document.createElement('strong');
