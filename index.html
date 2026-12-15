@@ -125,7 +125,7 @@ document.getElementById('orderType').addEventListener('change',e=>{document.getE
 addFish();
 const dateInput=document.getElementById('date');
 const today=new Date();dateInput.min=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
-document.getElementById('orderForm').addEventListener('submit',e=>{
+ document.getElementById('orderForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const date=new Date(dateInput.value+'T12:00:00');
  if(!dateInput.value){alert('Choisissez une date.');return}
@@ -133,9 +133,59 @@ document.getElementById('orderForm').addEventListener('submit',e=>{
  const chosen=new Date(dateInput.value+'T'+({'12h00':'12:00','13h00':'13:00','14h00':'14:00','15h00':'15:00','16h00':'16:00','17h00':'17:00','18h00':'18:00','19h00':'19:00','20h00':'20:00','21h00':'21:00','22h00':'22:00'}[document.getElementById('time').value])+':00');
  if(chosen.getTime()-Date.now()<5*60*60*1000){alert('Merci de prévoir au moins 5 heures avant l’heure souhaitée.');return}
  if(document.getElementById('orderType').value.startsWith('Livraison')&&(!document.getElementById('area').value.trim()||!document.getElementById('address').value.trim())){alert('Veuillez renseigner le quartier et l’adresse de livraison.');return}
- const total=update(),half=money(total/2);
- const result=document.getElementById('result');result.style.display='block';
- result.innerHTML='<strong>Simulation réalisée !</strong><br>Merci '+document.getElementById('name').value+'. Votre commande est affichée à titre de démonstration uniquement.<br><br>Total : <strong>'+money(total)+'</strong><br>Acompte prévu : <strong>'+half+'</strong> — '+document.getElementById('deposit').value+'<br>Solde prévu : <strong>'+half+'</strong> — '+document.getElementById('balance').value+'<br><br><strong>Aucune commande n’a été envoyée. Aucun paiement n’a été effectué.</strong>';
+  const total=update();
+ const result=document.getElementById('result');
+ const cards=[...fishList.children];
+
+ const items=cards.map(card=>({
+  dish_name:card.querySelector('.kind').value,
+  quantity:Number(card.querySelector('.qty').value),
+  included_accompaniment:card.querySelector('.side').value,
+  extra_accompaniments:[...card.querySelectorAll('.extra-side:checked')].map(x=>x.value)
+ }));
+
+ const orderType=document.getElementById('orderType').value;
+ const deliveryAddress=orderType.startsWith('Livraison')
+  ? document.getElementById('area').value.trim()+' — '+document.getElementById('address').value.trim()
+  : '';
+
+ result.style.display='block';
+ result.textContent='Envoi de votre commande en cours...';
+
+ try{
+  const response=await fetch('https://kxbhqhnwbgnlotjarhln.supabase.co/functions/v1/create-order-11onzeefood',{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json',
+    'apikey':'sb_publishable_DRiK_NfrgvWkxfHn4GuFSg_Y-pN5DLk'
+   },
+   body:JSON.stringify({
+    customer_name:document.getElementById('name').value.trim(),
+    whatsapp:document.getElementById('phone').value.trim(),
+    order_type:orderType,
+    delivery_address:deliveryAddress,
+    service_date:dateInput.value,
+    service_time:document.getElementById('time').value,
+    notes:document.getElementById('notes').value,
+    deposit_method:document.getElementById('deposit').value,
+    remaining_method:document.getElementById('balance').value,
+    items:items
+   })
+  });
+
+  const data=await response.json();
+
+  if(!response.ok||!data.success){
+   throw new Error(data.error||'Échec de l’enregistrement.');
+  }
+
+  const half=money(total/2);
+  result.innerHTML='<strong>Commande enregistrée avec succès !</strong><br>Merci '+document.getElementById('name').value+'. Votre commande a bien été transmise.<br><br>Total : <strong>'+money(total)+'</strong><br>Acompte prévu : <strong>'+half+'</strong><br>Solde prévu : <strong>'+half+'</strong><br><br>Votre commande reste en attente de confirmation. Aucun paiement réel effectué.';
+
+ }catch(error){
+  result.textContent='La commande n’a pas pu être enregistrée : '+error.message;
+ }
+
  result.scrollIntoView({behavior:'smooth',block:'center'});
 });
 </script>
