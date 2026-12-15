@@ -92,15 +92,25 @@ function addFish(){
  <div class="price"></div>`;
  fishList.appendChild(div);
  div.querySelector('.remove').addEventListener('click',()=>{if(fishList.children.length>1){div.remove();update()}});
- div.querySelectorAll('select,input').forEach(el=>el.addEventListener('change',update));update();
+ div.querySelectorAll('select,input').forEach(el=>{
+  el.addEventListener('change',update);
+  if(el.classList.contains('qty')){
+   el.addEventListener('input',update);
+   el.addEventListener('blur',()=>{
+    const n=Number(el.value);
+    el.value=String(Number.isFinite(n)&&n>=1?Math.min(10,Math.floor(n)):1);
+    update();
+   });
+  }
+ });update();
 }
 function update(){
  let total=0;
  [...fishList.children].forEach(card=>{
  let kind=card.querySelector('.kind').value;
- let qty=Math.max(1,Math.min(10,Number(card.querySelector('.qty').value)||1));
+ let rawQty=Number(card.querySelector('.qty').value);
+ let qty=Number.isFinite(rawQty)&&rawQty>=1?Math.min(10,Math.floor(rawQty)):1;
  let extra=[...card.querySelectorAll('.extra-side:checked')].length;
- card.querySelector('.qty').value=qty;
  let line=itemPrices[kind]*qty+extra*1000;
  total+=line;
  card.querySelector('.price').textContent=money(line);
