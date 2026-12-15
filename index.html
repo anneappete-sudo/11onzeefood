@@ -32,6 +32,7 @@ textarea{min-height:76px;resize:vertical}
 button{border:0;border-radius:11px;padding:12px 16px;font-weight:750;font-size:14px;cursor:pointer}
 .add{background:#f1e6dc;color:var(--green);width:100%;border:1px dashed #b78355}
 .remove{background:#f3e8df;color:#6a3518;padding:7px 10px;font-size:12px}
+.extra-sides{display:grid;grid-template-columns:1fr;gap:8px;background:#fff;border:1px solid #d8c5b3;border-radius:10px;padding:11px}.extra-sides label{display:flex;align-items:center;gap:9px;font-weight:500;font-size:14px;margin:0}.extra-sides input{width:18px;height:18px;accent-color:#4b210b}
 .primary{background:#4b210b;color:#fff;width:100%;margin-top:8px}
 .primary:active,.add:active,.remove:active{transform:translateY(1px)}
 .notice{background:#f3e8dc;border-left:4px solid #9b6038;padding:11px 13px;border-radius:8px;font-size:12px;color:#56351f;line-height:1.5}
@@ -87,7 +88,7 @@ function addFish(){
  <div class="grid"><div class="field"><label>Choix du plat</label><select class="kind">${Object.keys(itemPrices).map(s=>`<option>${s}</option>`).join('')}</select></div>
  <div class="field"><label>Quantité</label><input class="qty" type="number" min="1" max="10" value="1"></div></div>
  <div class="field"><label>Accompagnement inclus — choisissez-en un</label><select class="side" required>${sides.map(s=>`<option>${s}</option>`).join('')}</select></div>
- <div class="field"><label>Portions d’accompagnement supplémentaires (1 000 F la portion)</label><input class="extra" type="number" min="0" max="10" value="0"></div>
+ <div class="field"><label>Accompagnements supplémentaires — 1 000 F chacun</label><div class="extra-sides">${sides.map(s=>`<label><input type="checkbox" class="extra-side" value="${s}">${s}</label>`).join('')}</div></div>
  <div class="price"></div>`;
  fishList.appendChild(div);
  div.querySelector('.remove').addEventListener('click',()=>{if(fishList.children.length>1){div.remove();update()}});
@@ -98,9 +99,8 @@ function update(){
  [...fishList.children].forEach(card=>{
  let kind=card.querySelector('.kind').value;
  let qty=Math.max(1,Math.min(10,Number(card.querySelector('.qty').value)||1));
- let extra=Math.max(0,Math.min(10,Number(card.querySelector('.extra').value)||0));
+ let extra=[...card.querySelectorAll('.extra-side:checked')].length;
  card.querySelector('.qty').value=qty;
- card.querySelector('.extra').value=extra;
  let line=itemPrices[kind]*qty+extra*1000;
  total+=line;
  card.querySelector('.price').textContent=money(line);
